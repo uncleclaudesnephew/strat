@@ -22,7 +22,7 @@
     function setPage(orient) { page = orient === 'landscape' ? { w: 792, h: 612, m: 44 } : { w: 612, h: 792, m: 48 }; }
     function footer() {
       var n = doc.internal.getNumberOfPages();
-      for (var i = 1; i <= n; i++) { doc.setPage(i); var ps = doc.internal.pageSize, W = ps.getWidth(), H = ps.getHeight(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#566274'); doc.text(clean('Blue Ocean Attribute Extractor  |  ' + co + '  |  Strategy Canvas report  |  page ' + i + ' of ' + n), W / 2, H - 20, { align: 'center' }); }
+      for (var i = 1; i <= n; i++) { doc.setPage(i); var ps = doc.internal.pageSize, W = ps.getWidth(), H = ps.getHeight(); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor('#566274'); doc.text(clean('Against the Current: Blue Ocean Attribute Extractor  |  ' + co + '  |  Strategy Canvas report  |  page ' + i + ' of ' + n), W / 2, H - 20, { align: 'center' }); }
     }
     function newPage(orient) { setPage(orient || 'portrait'); doc.addPage('letter', orient || 'portrait'); y = page.m; }
     function ensure(h) { if (y + h > page.h - page.m - 10) newPage('portrait'); }
@@ -114,7 +114,9 @@
     if (ov.length) { h3('Analyst overrides'); ov.forEach(function (e) { bullet(e.name + ': ' + e.why); }); }
     if (P.analystNote) { h3("Analyst's note"); para(P.analystNote); }
     h3('Why each call (rules)');
-    R.errc.forEach(function (e) { bullet(e.name + ' - ' + e.cls.charAt(0).toUpperCase() + e.cls.slice(1) + ': ' + e.why, { size: 9 }); });
+    R.errc.forEach(function (e) { bullet(e.name + ' - ' + e.cls.charAt(0).toUpperCase() + e.cls.slice(1) + ': ' + e.why + (e.target != null && e.targetBasis ? ' Target: ' + e.targetBasis : ''), { size: 9 }); });
+    R.creates.forEach(function (c) { if (c.targetBasis) bullet('"' + c.term + '" - ' + c.targetBasis, { size: 9 }); });
+    para('How targets are set: every target comes from the score table. A gap target is the higher of the industry bar and the top of the leader\'s ' + Math.round((R.settings.targetConf || 0.8) * 100) + '% range; a reduce target is the bottom of the lowest well-evidenced brand\'s range; match is the industry mean; create is the industry bar; eliminate is 1. The confidence level (' + Math.round((R.settings.targetConf || 0.8) * 100) + '%' + ((R.settings.targetConf || 0.8) === 0.8 ? ', the default' : ', changed from the default of 80%') + ') is the only setting.', { size: 9, color: PAL.muted });
 
     /* ---- page 3: score table + method ---- */
     newPage('portrait');
@@ -188,7 +190,7 @@
     para('Data. ' + (ds.length ? ds.map(function (g) { return g.label + ': ' + g.n + ' reviews of ' + g.brands.join(', ') + (g.from ? ', ' + g.from + ' to ' + g.to : '') + '. Rule: ' + (g.rules.join(' / ') || 'not recorded') + '.'; }).join(' ') : 'No reviews.') + ' Every batch carries its source and sampling rule. Company-voice text is never scored.', { size: 9.5 });
     para('Attributes. Candidates are the noun phrases customers use most, kept if they appear for 2+ brands and ranked by how often they sit in a clause carrying sentiment (Hu & Liu, 2004). Grouping candidates into attributes is the one judgment step (Claude proposes, or the analyst starts from the top terms and merges); the grouping is then locked as keyword lists, so every count is reproducible.', { size: 9.5 });
     para('Sentiment. Clause-level VADER, a lexicon-and-rules model validated on social media and product reviews. The tool\'s JavaScript port reproduces the reference Python package to four decimals. Domain words borrow values from existing VADER words.', { size: 9.5 });
-    para('Recommendation. Eliminate, Reduce, Raise and Create follow fixed rules from the calls; Create comes from wish statements ("I wish...", "would be nice if...") no attribute covers. The target curve is a statement of intent, not a measurement.', { size: 9.5 });
+    para('Recommendation. Eliminate, Reduce, Raise and Create follow fixed rules from the calls; Create comes from wish statements ("I wish...", "would be nice if...") no attribute covers. The target curve is a statement of intent, not a measurement; each target is derived from the score table at the confidence level stated with the recommendation.', { size: 9.5 });
     h3('Limitations for this analysis');
     root.BOE.limitations(P, R).forEach(function (t) { bullet(t, { size: 9.5 }); });
     h3('Sources');

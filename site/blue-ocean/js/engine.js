@@ -9,7 +9,7 @@
 
   /* ---------- defaults (each one is explained in DEFAULT_NOTES) ---------- */
   var DEFAULTS = {
-    minEvidence: 10, commodSpread: 0.5, gapRule: 'relative', gapMax: 3.5, minImportance: 0.05,
+    minEvidence: 10, targetConf: 0.8, commodSpread: 0.5, gapRule: 'relative', gapMax: 3.5, minImportance: 0.05,
     categoryDfMax: 0.5, candidateMinDf: 5, candidateMinComps: 2, maxCandidates: 80,
     neutralBand: 0.05, extraStop: [], useSupplement: true, excessValence: -1.41, maskAspect: true,
     supplementPack: 'general', supplementExtra: [], supplementRemoved: []
@@ -63,6 +63,7 @@
   }
   function vaderOpts(st, mask) { return { lex: supplementLex(st), excess: st.useSupplement ? st.excessValence : 0, wish: st.useSupplement ? st.excessValence : 0, mask: mask || null }; }
   var DEFAULT_NOTES = {
+    targetConf: 'How sure the target must be. A gap target sits above the top of the leader\'s range at this confidence; a reduce target sits at the bottom of the lowest well-evidenced brand\'s range. 80% is the same range drawn as error bars; raise it to demand a clearer win.',
     minEvidence: 'Fewer than 10 opinionated reviews (positive + negative) and the 80% interval is wider than about ±0.8 points, so the score is shown but flagged and left out of the commoditized/gap calls.',
     commodSpread: 'Half a point on a 1–5 scale is about the width of one score\'s own 80% interval at 30 reviews; inside that, the brands cannot be told apart.',
     gapRule: 'Reviews skew positive (most are 4–5 stars), so a fixed bar like 3.0 or 3.5 almost never fires. "Nobody scores well" is judged against this industry: the gap bar is the median of all well-evidenced scores on the canvas, so an attribute is a gap when even its best brand is below the industry\'s typical score. The robustness check moves the bar ±0.2.',
@@ -441,23 +442,41 @@
     /* ERRC classification and target curve */
     var comSet = {}, gapSet = {}; commoditized.forEach(function (x) { if (x.met) comSet[x.id] = 1; }); gapsOut.forEach(function (x) { if (x.met) gapSet[x.id] = 1; });
     var q1 = (function () { var s = stats.map(function (x) { return x.importance; }).sort(function (a, b) { return a - b; }); return s.length ? s[Math.floor((s.length - 1) * 0.25)] : 0; })();
-    var errc = stats.map(function (s) {
-      var cls, why, target, im = s.industryMean == null ? 3 : s.industryMean, best = s.max == null ? 3 : s.max;
-      if (gapSet[s.id]) { cls = 'raise'; why = 'Gap: ' + pct(s.importance) + ' of reviewers raise it (at or above the median attribute) and the best brand scores ' + f2(s.max) + ', below the industry bar of ' + f2(gapBar) + '.'; target = Math.min(5, Math.max(gapBar + 0.3, best + 0.4)); }
-      else if (comSet[s.id] && s.importance < st.minImportance) { cls = 'eliminate'; why = 'Commoditized (spread ' + f2(s.spread) + ') and under ' + pct(st.minImportance) + ' of reviewers mention it.'; target = 1; }
-      else if (comSet[s.id] && s.importance < medImp) { cls = 'reduce'; why = 'Commoditized (all brands within ' + f2(s.spread) + ') and below-median importance (' + pct(s.importance) + '): no brand wins here and few reviewers care.'; target = Math.max(1, im - 0.75); }
-      else if (comSet[s.id]) { cls = 'match'; why = 'Commoditized (all brands within ' + f2(s.spread) + ') but important (' + pct(s.importance) + '): table stakes. Match it; it will not differentiate.'; target = im; }
-      else if (s.evaluated >= 3 && s.importance >= medImp) { cls = 'raise'; why = 'Brands differ (spread ' + f2(s.spread) + ') on something reviewers care about (' + pct(s.importance) + '): reach the leader\'s level.'; target = Math.min(5, best); }
-      else if (s.evaluated >= 3) { cls = 'match'; why = 'Brands differ (spread ' + f2(s.spread) + ') but few reviewers raise it (' + pct(s.importance) + '): hold at the industry average.'; target = im; }
-      else { cls = 'match'; why = 'Only ' + s.evaluated + ' brand(s) have ' + st.minEvidence + '+ opinionated reviews here, too few to call. Not plotted as a target.'; target = null; }
-      var o = project.overrides && project.overrides[s.id]; var overridden = !!(o && o !== cls);
-      if (overridden) {
-        why = 'Analyst override (the rule said ' + cls + '). ' + (project.overrideNotes && project.overrideNotes[s.id] || '');
-        cls = o; target = cls === 'raise' ? Math.min(5, Math.max(gapBar + 0.3, best + 0.4)) : cls === 'reduce' ? Math.max(1, im - 0.75) : cls === 'eliminate' ? 1 : im;
+    /* Targets come from numbers already on the score table; the only setting is the confidence (targetConf). */
+    var tc = Math.min(0.99, Math.max(0.5, +st.targetConf || 0.8)), tcLabel = Math.round(tc * 100) + '%';
+    function rangeAt(cellx) { return { lo: 1 + 4 * betaQuantile((1 - tc) / 2, cellx.P + 1, cellx.N + 1), hi: 1 + 4 * betaQuantile((1 + tc) / 2, cellx.P + 1, cellx.N + 1) }; }
+    function targetFor(s, cls) {
+      var ev = comps.filter(function (c) { return !s.by[c.id].low; }), im = s.industryMean == null ? 3 : s.industryMean;
+      if (cls === 'eliminate') return { t: 1, basis: 'Eliminate: 1, the bottom of the scale (do not offer it).' };
+      if (!ev.length) return { t: null, basis: 'No brand has enough evidence; no target.' };
+      if (cls === 'raise') {
+        var lead = ev.slice().sort(function (a, b) { return s.by[b.id].score - s.by[a.id].score; })[0], hi = rangeAt(s.by[lead.id]).hi;
+        if (s.isGap) { var t = Math.max(gapBar, hi); return { t: t, basis: 'Raise (gap): the higher of the industry bar (' + f2(gapBar) + ') and the top of ' + lead.name + '\'s ' + tcLabel + ' range (' + f2(hi) + ') = ' + f2(t) + '.' }; }
+        return { t: s.by[lead.id].score, basis: 'Raise: the leader\'s score (' + lead.name + ', ' + f2(s.by[lead.id].score) + ').' };
       }
-      return { id: s.id, name: s.name, cls: cls, why: why, target: target == null ? null : Math.max(1, Math.min(5, target)), overridden: overridden, wishes: wishBy[s.id] || 0 };
+      if (cls === 'reduce') {
+        var low = ev.map(function (c) { return { c: c, lo: rangeAt(s.by[c.id]).lo }; }).sort(function (a, b) { return a.lo - b.lo; })[0];
+        return { t: low.lo, basis: 'Reduce: the bottom of ' + low.c.name + '\'s ' + tcLabel + ' range (' + f2(low.lo) + '), the lowest level a well-evidenced brand plausibly delivers today.' };
+      }
+      return { t: im, basis: 'Match: the industry mean (' + f2(im) + ').' };
+    }
+    var errc = stats.map(function (s) {
+      var cls, why, im = s.industryMean == null ? 3 : s.industryMean, plot = true;
+      s.isGap = !!gapSet[s.id];
+      if (gapSet[s.id]) { cls = 'raise'; why = 'Gap: ' + pct(s.importance) + ' of reviewers raise it (at or above the median attribute) and the best brand scores ' + f2(s.max) + ', below the industry bar of ' + f2(gapBar) + '.'; }
+      else if (comSet[s.id] && s.importance < st.minImportance) { cls = 'eliminate'; why = 'Commoditized (spread ' + f2(s.spread) + ') and under ' + pct(st.minImportance) + ' of reviewers mention it.'; }
+      else if (comSet[s.id] && s.importance < medImp) { cls = 'reduce'; why = 'Commoditized (all brands within ' + f2(s.spread) + ') and below-median importance (' + pct(s.importance) + '): no brand wins here and few reviewers care.'; }
+      else if (comSet[s.id]) { cls = 'match'; why = 'Commoditized (all brands within ' + f2(s.spread) + ') but important (' + pct(s.importance) + '): table stakes. Match it; it will not differentiate.'; }
+      else if (s.evaluated >= 3 && s.importance >= medImp) { cls = 'raise'; why = 'Brands differ (spread ' + f2(s.spread) + ') on something reviewers care about (' + pct(s.importance) + '): reach the leader\'s level.'; }
+      else if (s.evaluated >= 3) { cls = 'match'; why = 'Brands differ (spread ' + f2(s.spread) + ') but few reviewers raise it (' + pct(s.importance) + '): hold at the industry average.'; }
+      else { cls = 'match'; why = 'Only ' + s.evaluated + ' brand(s) have ' + st.minEvidence + '+ opinionated reviews here, too few to call. Not plotted as a target.'; plot = false; }
+      var o = project.overrides && project.overrides[s.id]; var overridden = !!(o && o !== cls);
+      if (overridden) { why = 'Analyst override (the rule said ' + cls + '). ' + (project.overrideNotes && project.overrideNotes[s.id] || ''); cls = o; plot = true; }
+      var tg = plot ? targetFor(s, cls) : { t: null, basis: 'Too few well-evidenced brands; no target.' };
+      delete s.isGap;
+      return { id: s.id, name: s.name, cls: cls, why: why, target: tg.t == null ? null : Math.max(1, Math.min(5, tg.t)), targetBasis: tg.basis, overridden: overridden, wishes: wishBy[s.id] || 0 };
     });
-    var creates = themeList.slice(0, 3).map(function (t) { return { term: t.term, n: t.n, ex: t.ex, target: 4.5 }; });
+    var creates = themeList.slice(0, 3).map(function (t) { return { term: t.term, n: t.n, ex: t.ex, target: gapBar, targetBasis: 'Create: no brand offers it, so the target is the industry bar (' + f2(gapBar) + '), delivering it as well as a typical attribute is delivered today.' }; });
 
     var summary = {
       reviews: cust.length, companyDocs: company.length, competitors: comps.length, attributes: stats.length,

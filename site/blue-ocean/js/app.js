@@ -103,8 +103,13 @@ async function saveFile(filename, data, mime) {
 }
 
 /* ---------- render: everything ---------- */
+function renderTargetBox() {
+  const v = Math.round((+S.project.settings.targetConf || 0.8) * 100), el = $('#tgConf'); if (!el) return;
+  el.value = v; $('#tgConfVal').textContent = v + '%';
+  $('#tgConfNote').textContent = v === 80 ? 'Default 80%, the same range drawn as error bars.' : 'Changed from the default of 80%. The report states the level used.';
+}
 function renderAll() {
-  renderHeader(); renderLegend(); draw(); renderOpenings(); renderStrategy(); renderAttributes(); renderScores(); renderValidation(); renderData(); renderMethod(); renderCaps();
+  renderTargetBox(); renderHeader(); renderLegend(); draw(); renderOpenings(); renderStrategy(); renderAttributes(); renderScores(); renderValidation(); renderData(); renderMethod(); renderCaps();
 }
 function renderHeader() {
   const P = S.project, R = S.result, m = P.meta;
@@ -202,10 +207,10 @@ function renderStrategy() {
   $('#recBody').innerHTML = `<div class="prose"><p style="font-size:18px">${esc(rec.paragraphs[0])}</p><ul class="acts">${rec.actions.map(a => `<li>${esc(a.text)}</li>`).join('')}</ul><p class="note">${esc(rec.confidence)}</p>${P.analystNote ? `<div class="panel" style="margin-top:12px"><b>Analyst's note.</b> ${esc(P.analystNote)}</div>` : ''}</div>`;
   const groups = { eliminate: [], reduce: [], raise: [], create: [] }, match = [];
   R.errc.forEach(e => (groups[e.cls] || match).push(e));
-  R.creates.forEach(c => groups.create.push({ name: c.term, target: c.target, why: c.n + ' wish statements, e.g. "' + c.ex[0] + '"' }));
-  const box = (k, title, sub) => `<div class="${k}"><h3>${title}</h3><p class="note">${sub}</p>${groups[k].length ? groups[k].map(e => `<div style="margin-top:8px"><span class="chip"><b>${esc(e.name)}</b>${e.target != null ? ' · target ' + f2(e.target) : ''}${e.overridden ? ' · override' : ''}</span><div class="small muted">${esc(e.why)}</div></div>`).join('') : '<p class="small muted">Nothing under the current rules.</p>'}</div>`;
+  R.creates.forEach(c => groups.create.push({ name: c.term, target: c.target, targetBasis: c.targetBasis, why: c.n + ' wish statements, e.g. "' + c.ex[0] + '"' }));
+  const box = (k, title, sub) => `<div class="${k}"><h3>${title}</h3><p class="note">${sub}</p>${groups[k].length ? groups[k].map(e => `<div style="margin-top:8px"><span class="chip"><b>${esc(e.name)}</b>${e.target != null ? ' · target ' + f2(e.target) : ''}${e.overridden ? ' · override' : ''}</span><div class="small muted">${esc(e.why)}</div>${e.targetBasis && e.target != null ? `<div class="small muted"><b>Target:</b> ${esc(e.targetBasis)}</div>` : ''}</div>`).join('') : '<p class="small muted">Nothing under the current rules.</p>'}</div>`;
   $('#errc').innerHTML = box('eliminate', 'Eliminate', 'Commoditized and almost nobody mentions it.') + box('raise', 'Raise', 'Gaps, and important attributes where brands differ.') + box('reduce', 'Reduce', 'Commoditized and below-median importance.') + box('create', 'Create', 'Asked for in wish statements; no attribute covers it.') +
-    `<div style="grid-column:1/-1"><h3>Match (hold at the industry level)</h3>${match.length ? match.map(e => `<span class="chip" title="${esc(e.why)}">${esc(e.name)}${e.target != null ? ' · ' + f2(e.target) : ''}${e.overridden ? ' · override' : ''}</span>`).join('') : '<span class="small muted">None.</span>'}</div>`;
+    `<div style="grid-column:1/-1"><h3>Match (hold at the industry level)</h3>${match.length ? match.map(e => `<span class="chip" title="${esc(e.why + (e.targetBasis ? ' Target: ' + e.targetBasis : ''))}">${esc(e.name)}${e.target != null ? ' · ' + f2(e.target) : ''}${e.overridden ? ' · override' : ''}</span>`).join('') : '<span class="small muted">None.</span>'}</div>`;
   $('#overrideBody').innerHTML = `<div class="scroll"><table class="t"><thead><tr><th>Attribute</th><th>Rule says</th><th>Your call</th><th>Why (your note)</th></tr></thead><tbody>${R.errc.map(e => { const ruleCls = e.overridden ? (e.why.match(/rule said (\w+)/) || [])[1] : e.cls; const cur = P.overrides[e.id] || ''; return `<tr><td>${esc(e.name)}</td><td>${esc(CLS_LABEL[ruleCls] || ruleCls)}</td><td><select data-ovr="${esc(e.id)}" aria-label="Your call for ${esc(e.name)}"><option value="">Follow the rule</option>${['raise', 'match', 'reduce', 'eliminate'].map(c => `<option value="${c}"${cur === c ? ' selected' : ''}>${CLS_LABEL[c]}</option>`).join('')}</select></td><td><input type="text" data-ovrnote="${esc(e.id)}" value="${esc(P.overrideNotes[e.id] || '')}" placeholder="Required if you override" aria-label="Override note for ${esc(e.name)}"></td></tr>`; }).join('')}</tbody></table></div>
     <label class="f" style="margin-top:14px">Analyst's note (printed under the recommendation)<textarea id="analystNote">${esc(P.analystNote)}</textarea></label><div class="btns" style="margin-top:8px"><button class="btn small primary" data-act="saveOverrides" type="button">Apply</button></div>`;
 }
@@ -403,7 +408,7 @@ function renderMethod() {
   <h3>2. Attribute discovery</h3><p>Candidate attributes are the noun phrases customers use most often, kept if they appear for at least two brands and ranked by how often they sit in a clause that carries sentiment (Hu &amp; Liu, 2004). Grouping candidates into 7–10 attributes is the one judgment step: Claude can propose a grouping from the mined list, or the analyst starts from the top terms and merges them; either way the grouping is locked as keyword lists, so every later count is reproducible. Coverage (share of reviews touching at least one attribute)${R ? ' is ' + pct(R.summary.coverage) : ''}.</p>
   <h3>3. Sentiment</h3><p>Clause-level VADER (Hutto &amp; Gilbert, 2014), a lexicon-and-rules model validated on social media and product reviews; this JavaScript port reproduces the reference Python package to four decimal places. Domain words (pack: ${esc(pack.label)}) borrow values from existing VADER words; an excess rule handles "too small" and a wish rule handles "I wish it had…". Validation against star ratings and against a blind second rater is reported above.</p>
   <h3>4. Scores, ties and gaps</h3><p>Laplace-smoothed share of positive opinion mapped to 1–5, with Beta 80% intervals; importance is the average share of reviews mentioning the attribute. Ties need at least three well-evidenced brands within ${st.commodSpread} points. Gaps need even the best brand below the industry bar and at least median importance. Each call is re-tested under nine combinations of looser and stricter thresholds.</p>
-  <h3>5. Recommendation</h3><p>Eliminate, Reduce, Raise and Create follow fixed rules from the calls (stated beside each item). Create comes from wish statements no attribute covers. The target curve for ${esc(P.meta.company || 'our company')} is a statement of intent, not a measurement. Analyst overrides are allowed and are labeled.</p>
+  <h3>5. Recommendation</h3><p>Eliminate, Reduce, Raise and Create follow fixed rules from the calls (stated beside each item). Create comes from wish statements no attribute covers. The target curve for ${esc(P.meta.company || 'our company')} is a statement of intent, not a measurement, but each point on it is derived from the score table: a gap target is the higher of the industry bar and the top of the leader's ${Math.round((+P.settings.targetConf || 0.8) * 100)}% range; reduce is the bottom of the lowest well-evidenced brand's range; match is the industry mean; create is the industry bar; eliminate is 1. The confidence level is set in the Set targets box under the canvas (default 80%, the same range as the error bars). Analyst overrides are allowed and are labeled.</p>
   <h3>Limitations for this analysis</h3><ul>${lims.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
   <h3>Sources</h3><ul class="small">
   ${amazon ? '<li>Hou, Y., Li, J., He, Z., Yan, A., Chen, X. &amp; McAuley, J. (2024). Bridging Language and Items for Retrieval and Recommendation. Amazon Reviews 2023 dataset, McAuley Lab, UC San Diego. <a href="https://amazon-reviews-2023.github.io/">amazon-reviews-2023.github.io</a></li>' : ''}
@@ -560,6 +565,19 @@ async function pdf() {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, id = b.dataset.id, P = S.project;
+  if (act === 'targetInfo') {
+    await dialog(`<h3>Set targets: what the confidence slider does</h3>
+      <p>The dashed line is the target for ${esc(P.meta.company || 'our company')} on each attribute. Every target comes from numbers already in the score table; this slider is the only setting.</p>
+      <ul>
+        <li><b>Raise (a gap):</b> the higher of the industry bar and the <i>top</i> of the leader's range. To win a gap you must clear the bar and beat anywhere the leader's true score could plausibly be.</li>
+        <li><b>Reduce:</b> the <i>bottom</i> of the lowest well-evidenced brand's range: the lowest level customers already accept from an established competitor.</li>
+        <li><b>Match:</b> the industry mean. <b>Raise (brands differ):</b> the leader's score. <b>Eliminate:</b> 1, the bottom of the scale.</li>
+        <li><b>Create:</b> the industry bar. No brand offers it, so there is no score to anchor to; the target is to deliver it as well as a typical attribute.</li>
+      </ul>
+      <p><b>The slider sets how wide that range is.</b> At 80% (the default, the same range drawn as error bars) there is a 1-in-10 chance the true score lies above the top and 1-in-10 below the bottom. Moving it to 95% demands a clearer win on gaps and allows deeper cuts on reduce; 50% is closer to the brands' central scores.</p>
+      <p class="note">It changes only the targets. Scores, ties, gaps and the Eliminate–Reduce–Raise–Create calls stay the same.</p>`, [['Close', true, true]]);
+    return;
+  }
   if (act === 'restoreDraft') { const d = readDraft(); if (d) setProject(JSON.parse(d.json)); $('#bannerSlot').innerHTML = ''; toast('Your changes are back.'); }
   else if (act === 'discardDraft') { try { localStorage.removeItem(DRAFT); } catch (x) { } $('#bannerSlot').innerHTML = ''; }
   else if (act === 'editAttr') { S.ui.edit = id; renderAttributes(); }
@@ -641,6 +659,7 @@ document.addEventListener('change', e => { if (e.target.id === 'dwMirror') { e.t
     P.attributes = P.attributes.filter(x => x.id !== src.id); delete P.overrides[src.id];
     P.attributeLog.push({ at: today(), by: 'Analyst', note: `Merged "${src.name}" into "${dst.name}".` }); recompute(); toast(`Merged into ${dst.name}.`); return;
   }
+  if (t.id === 'tgConf') { P.settings.targetConf = (+t.value) / 100; recompute(); return; }
   if (t.id === 'tgTarget') { S.ui.target = t.checked; renderLegend(); draw(); }
   else if (t.id === 'tgErr') { S.ui.errorBars = t.checked; draw(); }
   else if (t.id === 'tgZoom') { S.ui.zoom = t.checked; draw(); }
@@ -660,6 +679,7 @@ document.addEventListener('change', e => { if (e.target.id === 'dwMirror') { e.t
   }
 });
 document.addEventListener('input', e => {
+  if (e.target.id === 'tgConf') { $('#tgConfVal').textContent = e.target.value + '%'; return; }
   if (e.target.id === 'dwAnchor' || e.target.id === 'dwMirror') { const a = $('#dwAnchor').value.trim().toLowerCase(), v = VADER.lexicon[a]; $('#dwVal').textContent = v == null ? (a ? `"${a}" is not in VADER.` : 'Type a word VADER scores.') : `VADER scores "${a}" ${v}; the new word will score ${($('#dwMirror').checked ? -v : v).toFixed(2)}.`; } if (e.target.id === 'browseQ') { S.ui.browse = e.target.value; clearTimeout(renderBrowse.h); renderBrowse.h = setTimeout(() => { const pos = e.target.selectionStart; renderBrowse(); const q = $('#browseQ'); q.focus(); q.setSelectionRange(pos, pos); }, 250); } });
 $('#mineBtn').addEventListener('click', mine);
 $('#suggestAttrBtn').setAttribute('data-claude', ''); $('#suggestAttrBtn').addEventListener('click', suggestAttributes);
