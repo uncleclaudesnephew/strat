@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Blue Ocean Attribute Extractor</title>
+<title>Against the Current | Blue Ocean Attribute Extractor</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400;0,500;0,700;0,800;1,400&display=swap" rel="stylesheet">
@@ -33,12 +33,19 @@ p{margin:.4em 0}
 a{color:var(--gap)}
 .wrap{max-width:1240px;margin:0 auto}
 .band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
-.hero{background:var(--ocean);color:var(--onocean);padding-bottom:0}
-.hero .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:22px}
-.brand{font-weight:700;font-size:15px;color:var(--onocean2)}
+.hero{position:relative;isolation:isolate;overflow:hidden;background:var(--ocean);color:var(--onocean);padding-bottom:0}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='240' viewBox='0 0 1200 240' preserveAspectRatio='none'%3E%3Cpath d='M0 150 C 150 110, 350 110, 600 150 S 1050 190, 1200 150 V240 H0Z' fill='%23ffffff' fill-opacity='0.10'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='240' viewBox='0 0 1200 240' preserveAspectRatio='none'%3E%3Cpath d='M0 175 C 150 145, 350 145, 600 175 S 1050 205, 1200 175 V240 H0Z' fill='%23ffffff' fill-opacity='0.08'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='240' viewBox='0 0 1200 240' preserveAspectRatio='none'%3E%3Cpath d='M0 200 C 150 178, 350 178, 600 200 S 1050 222, 1200 200 V240 H0Z' fill='%23ffffff' fill-opacity='0.11'/%3E%3C/svg%3E"), repeating-radial-gradient(ellipse 120% 40% at 50% 120%, rgba(255,255,255,0) 0 22px, rgba(255,255,255,.06) 23px 24px, rgba(255,255,255,0) 25px 46px);background-size:140% 100%,110% 88%,160% 72%,100% 100%;background-position:0 100%,30% 100%,70% 100%,center;background-repeat:no-repeat;animation:drift 28s ease-in-out infinite alternate}
+.hero::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 60% 70% at 85% 0%,rgba(120,180,255,.22),transparent 70%),linear-gradient(180deg,rgba(0,0,0,0) 40%,rgba(0,10,40,.25))}
+@keyframes drift{from{background-position:0 100%,30% 100%,70% 100%,center}to{background-position:40% 100%,0% 100%,100% 100%,center}}
+@media (prefers-reduced-motion:reduce){.hero::before{animation:none}}
+.hero .top{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;margin-bottom:30px;padding-bottom:18px;border-bottom:1px solid color-mix(in srgb,var(--onocean) 22%,transparent)}
+.brand{display:flex;align-items:center;gap:12px;color:var(--onocean)}
+.brand svg{flex:none;width:40px;height:40px}
+.brand .name{display:block;font-weight:800;font-size:clamp(22px,2.4vw,28px);letter-spacing:-.02em;line-height:1.05}
+.brand .tag{display:block;padding:0;background:none;border:0;border-radius:0;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--onocean2);margin-top:3px}
 .hero p.sub{color:var(--onocean2);max-width:70ch;margin-top:12px}
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:2px;margin-top:26px;background:color-mix(in srgb,var(--onocean) 18%,transparent);border-radius:10px 10px 0 0;overflow:hidden}
-.fig1{background:var(--ocean2);padding:14px 16px 16px}
+.fig1{background:color-mix(in srgb,var(--ocean2) 82%,transparent);backdrop-filter:blur(2px);padding:14px 16px 16px}
 .fig1 b{display:block;font-size:clamp(26px,3vw,36px);font-weight:800;line-height:1.1}
 .fig1 span{font-size:14px;color:var(--onocean2)}
 .btn{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:9px 16px;border-radius:8px;border:1px solid var(--rule);background:var(--surface);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px}
@@ -68,6 +75,8 @@ section{border-bottom:1px solid var(--rule)}
 .tip table{border-collapse:collapse;width:100%}.tip td{padding:2px 4px;white-space:nowrap}.tip td.n{text-align:right;font-variant-numeric:tabular-nums}
 .toggles{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:8px;color:var(--muted)}
 .toggles label{display:inline-flex;gap:6px;align-items:center;min-height:36px;cursor:pointer}
+.targetbox{margin-top:12px;border:1px solid var(--rule);border-radius:10px;padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:14px}
+.targetbox h3{margin:0;font-size:15px}.targetbox input[type=range]{width:200px}.targetbox .info{border:1px solid var(--rule);background:transparent;color:inherit;border-radius:50%;width:24px;height:24px;line-height:20px;padding:0;cursor:pointer;font-weight:700}
 input[type=checkbox]{width:18px;height:18px;accent-color:var(--gap)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
@@ -151,7 +160,10 @@ mark{background:color-mix(in srgb,var(--s4) 40%,transparent);color:inherit;borde
 <header class="band hero" id="top">
   <div class="wrap">
     <div class="top">
-      <span class="brand">Blue Ocean Attribute Extractor</span>
+      <div class="brand">
+        <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.5"/><path d="M7 17c4-4 8-4 13 0s9 4 13 0M7 24c4-4 8-4 13 0s9 4 13 0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M26 31l6-6m0 0h-5m5 0v5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div><span class="name">Against the Current</span><span class="tag">Blue Ocean Attribute Extractor</span></div>
+      </div>
       <div class="btns">
         <button class="btn onocean primary" id="pdfBtn" type="button">Download PDF report</button>
         <button class="btn onocean" id="saveBtn" type="button">Save project</button>
@@ -182,6 +194,14 @@ mark{background:color-mix(in srgb,var(--s4) 40%,transparent);color:inherit;borde
         <label><input type="checkbox" id="tgErr" checked> Show 80% intervals</label>
         <label><input type="checkbox" id="tgZoom" checked> Zoom y-axis to the data</label>
         <label><input type="checkbox" id="tgOrder" checked> Order by importance</label>
+      </div>
+      <div class="targetbox" id="targetBox">
+        <h3>Set targets</h3>
+        <button class="info" type="button" data-act="targetInfo" aria-label="What does this do?" title="What does this do?">?</button>
+        <label for="tgConf">Confidence</label>
+        <input type="range" id="tgConf" min="50" max="95" step="5" value="80" aria-describedby="tgConfVal">
+        <b id="tgConfVal">80%</b>
+        <span class="muted small" id="tgConfNote">Default 80%, the same range drawn as error bars.</span>
       </div>
     </div>
   </section>
